@@ -23,6 +23,7 @@ from sanvaya.providers.chat_format import (
     Chunks,
     JsonObject,
     ToolCall,
+    ToolResult,
     ToolResults,
     Turn,
     UserTurn,
@@ -112,8 +113,10 @@ class AnthropicProvider:
             "max_tokens": request.max_tokens or self._default_max_tokens,
             "messages": [_message(turn, memory) for turn in request.turns],
         }
-        if request.system:
-            body["system"] = [_text_block(text) for text in request.system]
+        # The API refuses an empty text block, and an empty system message says nothing.
+        system = [_text_block(text) for text in request.system if text]
+        if system:
+            body["system"] = system
         if request.stop:
             body["stop_sequences"] = list(request.stop)
         if request.tools:
@@ -151,21 +154,21 @@ def _text_block(text: str) -> JsonObject:
     return {"type": "text", "text": text}
 
 
+def _tool_result(result: ToolResult) -> JsonObject:
+    block: JsonObject = {"type": "tool_result", "tool_use_id": result.call.id}
+    # The API refuses an empty text block. A tool that returned nothing is sent without
+    # content, which is how the API marks an empty result.
+    content = [_text_block(text) for text in result.texts if text]
+    if content:
+        block["content"] = content
+    return block
+
+
 def _message(turn: Turn, memory: TurnMemory) -> JsonObject:
     if isinstance(turn, UserTurn):
         return {"role": "user", "content": [_text_block(text) for text in turn.texts]}
     if isinstance(turn, ToolResults):
-        return {
-            "role": "user",
-            "content": [
-                {
-                    "type": "tool_result",
-                    "tool_use_id": result.call.id,
-                    "content": [_text_block(text) for text in result.texts],
-                }
-                for result in turn.results
-            ],
-        }
+        return {"role": "user", "content": [_tool_result(result) for result in turn.results]}
     return {"role": "assistant", "content": _assistant_content(turn, memory)}
 
 

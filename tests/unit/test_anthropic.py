@@ -254,6 +254,42 @@ def test_results_follow_the_order_of_the_calls(claude: MockedGateway) -> None:
     assert [block["tool_use_id"] for block in sent] == ["toolu_1", "toolu_2"]
 
 
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("", None),
+        ([{"type": "text", "text": ""}], None),
+        (
+            [{"type": "text", "text": ""}, {"type": "text", "text": "done"}],
+            [{"type": "text", "text": "done"}],
+        ),
+    ],
+)
+def test_empty_text_in_a_tool_result_is_not_sent(
+    content: Any, expected: Any, claude: MockedGateway
+) -> None:
+    # The API refuses an empty text block. A tool that returns nothing is common.
+    claude.answers += [tool_answer(), answer()]
+    reply = message_of(claude.chat(tools=[TOOL]))
+    claude.chat(QUESTION, reply, tool_result(reply["tool_calls"][0], content), tools=[TOOL])
+    result = {"type": "tool_result", "tool_use_id": "toolu_1"}
+    if expected is not None:
+        result["content"] = expected
+    assert claude.sent()["messages"][-1] == {"role": "user", "content": [result]}
+
+
+def test_an_empty_system_message_is_not_sent(claude: MockedGateway) -> None:
+    claude.answers += [answer(), answer()]
+    claude.chat({"role": "system", "content": ""}, QUESTION)
+    assert "system" not in claude.sent()
+    claude.chat(
+        {"role": "system", "content": [{"type": "text", "text": ""}]},
+        {"role": "system", "content": "Be brief."},
+        QUESTION,
+    )
+    assert claude.sent()["system"] == [{"type": "text", "text": "Be brief."}]
+
+
 def assert_not_held(claude: MockedGateway, response: httpx.Response) -> None:
     assert error_of(response) == (400, "tool_state_unavailable")
     assert len(claude.requests) <= 1, "nothing may be sent without the original turn"

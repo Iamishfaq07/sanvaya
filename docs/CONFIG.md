@@ -591,6 +591,8 @@ A model may refuse something listed here, such as a forced `tool_choice`. Its er
   answers.
 - **Usage:** `prompt_tokens` includes cached input. For Gemini, `completion_tokens` includes
   reasoning tokens. If a provider reports no usage, there is no `usage` field.
+- **Empty tool results** on Messages API routes are sent without content. Empty text in a tool
+  result or a system message is left out, because the Messages API refuses an empty text block.
 - **Gemini tool results** go to Gemini as they are when they are a JSON object. Other text is sent
   as `{"output": text}`.
 - **Gemini embeddings** accept text only, with `dimensions` and `encoding_format` (`float` or

@@ -19,6 +19,13 @@ Fixes from an independent review of the agent-run changes in `0.1.0a1`:
 - A resume whose earlier Passport cannot be read is refused with `run_record_unreadable`, and
   nothing runs.
 
+Other fixes:
+
+- On Messages API routes, a tool that returned an empty string no longer fails the request. Empty
+  text in a tool result or a system message was sent as an empty text block, which the Messages
+  API refuses with a 400 error. Empty text is now left out, and an empty tool result is sent
+  without content, as the Messages API documents for a tool that returned nothing.
+
 ## 0.1.0a7 - 2026-12-04 (pre-release)
 
 Published to PyPI on 2026-12-04 by trusted publishing from the tag `v0.1.0a7` (unsigned).
